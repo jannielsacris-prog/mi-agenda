@@ -1,0 +1,13 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Cada persona solo puede leer y escribir sus propios datos.
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+    // Todo lo demás (incluida la ruta antigua agendas/usuario_principal) queda cerrado.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

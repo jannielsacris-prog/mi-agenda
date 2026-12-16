@@ -1,0 +1,38 @@
+MI AGENDA INTEGRAL v4 - Cómo ponerla en marcha
+================================================
+
+ARCHIVOS
+- index.html            La agenda (es tu mi_agenda_integral_v4.html).
+- sw.js                 Hace que abra sin internet y se pueda instalar en el celular.
+- manifest.webmanifest  Nombre e ícono al instalarla.
+- icon-192.png / icon-512.png  Íconos.
+- firestore.rules       Reglas de seguridad para Firebase (paso 3).
+
+IMPORTANTE: sw.js, manifest e íconos deben estar en la MISMA carpeta que index.html,
+y la agenda debe abrirse desde una dirección web (https://...), no haciendo doble clic
+al archivo. Sin eso la agenda funciona igual, pero sin instalación ni modo sin internet.
+
+PASO 1 - Publicarla (gratis)
+  Opción fácil: GitHub Pages (sube los 6 archivos a un repositorio y activa Pages)
+  u opción Firebase Hosting (ya tienes el proyecto mi-agenda-integral-5f7de).
+
+PASO 2 - Activar el inicio de sesión (Firebase Console)
+  Authentication > Sign-in method > Google > Activar.
+  Authentication > Settings > Authorized domains > agrega tu dirección
+  (ej: tuusuario.github.io o mi-agenda-integral-5f7de.web.app).
+
+PASO 3 - Cerrar la base de datos (muy importante)
+  Firestore Database > Rules > pega el contenido de firestore.rules > Publicar.
+  Desde ese momento solo tu cuenta de Google puede leer/escribir tu agenda.
+  (La versión v3 deja de sincronizar: es lo esperado. Usa solo la v4.)
+
+PASO 4 - Primer uso
+  1. Abre la agenda en la computadora donde tienes tus datos actuales.
+  2. Pulsa "Iniciar sesión con Google". Tus datos se suben solos a tu cuenta.
+  3. En el celular abre la misma dirección, inicia sesión con la MISMA cuenta
+     y menú del navegador > "Instalar app" / "Agregar a pantalla de inicio".
+  4. En Config activa los avisos del sistema si quieres recordatorios.
+
+TUS DATOS ANTERIORES
+  La v4 lee los datos de la v3 en el mismo navegador. Una sola diferencia: los hábitos
+  ahora se marcan por día, así que empiezan sin marcar.
