@@ -273,6 +273,7 @@ pre.rules { background: #0f172a; color: #e2e8f0; padding: 10px; border-radius: 8
 <h2><span>🧹 Mis Rutinas (método FlyLady personalizado)</span>
 <div style="display:flex;gap:6px;flex-wrap:wrap;">
 <button class="btn btn-hog" onclick="abrirEditorRutina(null)">+ Nueva rutina</button>
+<button class="btn btn-val" onclick="abrirRotacionZonas()">🔁 Rotación de zonas</button>
 <button class="btn btn-sec" onclick="agregarEjemplosRutinas()">✨ Agregar ejemplos</button>
 </div></h2>
 <p class="help">Una <strong>rutina</strong> es un bloque con sus propios <strong>pasos</strong> (ej. "Rutina de mañana": tender la cama, agua, devocional…). Elige qué días se repite y a qué <strong>hora fija</strong>: aparece sola en tu Vista Diaria. Con ▶ <strong>Guía</strong> la haces paso a paso, sin pensar en lo que sigue. En un día puntual puedes cambiar la hora u omitirla sin tocar los demás días.</p>
@@ -457,6 +458,7 @@ const SRI_DUE_DAYS = { "1": 10, "2": 12, "3": 14, "4": 16, "5": 18, "6": 20, "7"
 const DAYS_ES = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
 const DAYS_SHORT = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 const MONTHS_ES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+const APP_VERSION = "4.3";
 const LS_KEY = "mi_agenda_v2";            // misma clave que la v3: tus datos actuales se conservan
 const LS_BACKUPS = "mi_agenda_backups";
 const LS_CLIENT = "mi_agenda_client_id";
@@ -493,6 +495,7 @@ function weekLabel(mon) {
   const m = x => MONTHS_ES[x.getMonth()].slice(0, 3).toLowerCase();
   return a.getMonth() === b.getMonth() ? `${a.getDate()} – ${b.getDate()} ${m(b)} ${b.getFullYear()}` : `${a.getDate()} ${m(a)} – ${b.getDate()} ${m(b)} ${b.getFullYear()}`;
 }
+function fmtFecha(ds) { const d = parseISO(ds); return `${DAYS_ES[d.getDay()].toLowerCase()} ${d.getDate()} ${MONTHS_ES[d.getMonth()].slice(0, 3).toLowerCase()} ${d.getFullYear()}`; }
 function fmtDur(m) { if (!m) return ""; if (m < 60) return m + " min"; const h = Math.floor(m / 60), r = m % 60; return r ? `${h} h ${r} min` : `${h} h`; }
 
 /* ===================== Feriados de Ecuador (con traslados) y días hábiles ===================== */
@@ -647,7 +650,7 @@ function normalizeState(raw) {
   s.clients = Array.isArray(raw.clients)
     ? raw.clients.map(c => ({ name: c.name || "", ruc: String(c.ruc || ""), tax: c.tax || "" }))
     : Array.from({ length: 11 }, (_, i) => ({ name: `Contribuyente ${i + 1}`, ruc: "", tax: "IVA + Retenciones" }));
-  s.flylady = Array.isArray(raw.flylady) ? raw.flylady.map(normalizeRoutine) : defaultRoutines();
+  s.flylady = Array.isArray(raw.flylady) ? raw.flylady.map(normalizeRoutine) : defaultRoutines().map(normalizeRoutine);
   // Hábitos: antes tenían "done" global (no se reiniciaba). Ahora el avance es por día en habitLog.
   s.habits = Array.isArray(raw.habits) ? raw.habits.map(h => ({ id: h.id != null ? h.id : uid(), text: String(h.text || "") }))
     : [{ id: uid(), text: "Devocional matutino" }, { id: uid(), text: "Preparar ropa del día siguiente" }];
@@ -1094,6 +1097,7 @@ function editorToggleFields() {
   const f = document.getElementById("eFreq").value;
   document.getElementById("eDowBox").style.display = f === "weekly" ? "block" : "none";
   document.getElementById("eIntBox").style.display = f === "every_x" ? "block" : "none";
+  document.getElementById("eAnchorBox").style.display = f === "every_x" ? "block" : "none";
   document.getElementById("eDomBox").style.display = f === "monthly" ? "block" : "none";
   document.getElementById("eTimeBox").style.display = f === "flexible" ? "none" : "block";
 }
@@ -1103,7 +1107,7 @@ function editorDias(tipo) {
 }
 function abrirEditorRutina(id) {
   const existing = id ? findRoutine(id) : null;
-  const r = existing || { id: uid(), title: "", cat: "hog", skipHolidays: false, freq: "daily", dows: [1,2,3,4,5], interval: 3, dom: 1, time: "", dur: 0, steps: [], completedDates: [], stepsDone: {}, overrides: {} };
+  const r = existing || { id: uid(), title: "", cat: "hog", skipHolidays: false, anchorDate: selectedDate(), freq: "daily", dows: [1,2,3,4,5], interval: 3, dom: 1, time: "", dur: 0, steps: [], completedDates: [], stepsDone: {}, overrides: {} };
   const catOpts = Object.keys(CAT_NAMES).map(k => `<option value="${k}" ${r.cat === k ? "selected" : ""}>${CAT_NAMES[k]}</option>`).join("");
   const dowOrder = [1,2,3,4,5,6,0];
   const dowChips = dowOrder.map(d => `<label><input type="checkbox" class="e-dow" value="${d}" ${r.dows.includes(d) ? "checked" : ""}> ${DAYS_SHORT[d]}</label>`).join("");
@@ -1124,6 +1128,7 @@ function abrirEditorRutina(id) {
 <button class="btn btn-sec btn-sm" onclick="editorDias('fs')">Fin de semana</button>
 <button class="btn btn-sec btn-sm" onclick="editorDias('all')">Todos</button></div></div>
 <div class="form-group" id="eIntBox"><label>Cada cuántos días</label><input type="number" id="eInterval" min="2" max="90" value="${r.interval || 3}"></div>
+<div class="form-group" id="eAnchorBox"><label>Fecha de inicio (la rutina cae ese día y luego se repite cada X días)</label><input type="date" id="eAnchor" value="${esc(r.anchorDate || selectedDate())}"></div>
 <div class="form-group" id="eDomBox"><label>Día del mes</label><input type="number" id="eDom" min="1" max="31" value="${r.dom || 1}"></div>
 <div class="form-group" id="eTimeBox"><label>⏰ Hora fija (aparece sola en tu horario; vacío = sin hora)</label><input type="time" id="eTime" value="${esc(r.time || "")}"></div>
 <div class="form-group"><label style="font-weight:400;color:var(--text);"><input type="checkbox" id="eSkipHol" ${r.skipHolidays ? "checked" : ""}> No mostrar en feriados (ideal para rutinas de trabajo)</label></div>
@@ -1145,7 +1150,8 @@ function abrirEditorRutina(id) {
     r.time = freq === "flexible" ? "" : (document.getElementById("eTime").value || "");
     r.dur = Number(document.getElementById("eDur").value) || 0;
     r.steps = leerPasos();
-    if (!existing) { r.anchorDate = selectedDate(); state.flylady.push(normalizeRoutine(r)); }
+    r.anchorDate = document.getElementById("eAnchor").value || r.anchorDate || selectedDate();
+    if (!existing) state.flylady.push(normalizeRoutine(r));
     saveAll(); renderAll();
   }, { wide: true, saveLabel: "Guardar rutina" });
   editorToggleFields();
@@ -1183,10 +1189,58 @@ function describeRoutine(r) {
     const d = [...r.dows].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
     f = d.length === 7 ? "Todos los días" : d.join() === "1,2,3,4,5" ? "Lunes a viernes" : d.map(x => DAYS_SHORT[x]).join(", ");
   }
-  else if (r.freq === "every_x") f = `Cada ${r.interval} días`;
+  else if (r.freq === "every_x") f = `Cada ${r.interval} días (${r.interval % 7 === 0 ? r.interval / 7 + " semanas" : "desde el " + fmtFecha(r.anchorDate)}) · próxima: ${fmtFecha(proximaFechaCadaX(r, todayISO()))}`;
   else if (r.freq === "monthly") f = `Día ${r.dom} de cada mes`;
   else f = "Sin fecha fija (flexible)";
   return f + (r.skipHolidays ? " · no en feriados" : "");
+}
+function proximaFechaCadaX(r, from) {
+  const diff = daysBetween(r.anchorDate, from);
+  if (diff <= 0) return r.anchorDate;
+  return addDaysISO(r.anchorDate, Math.ceil(diff / r.interval) * r.interval);
+}
+/* ===== Asistente: rotación de zonas (una zona por semana, se repite al terminar el ciclo) ===== */
+function rotLeer() {
+  const zonas = document.getElementById("rotZonas").value.split("\n").map(x => x.trim()).filter(Boolean);
+  const pasos = document.getElementById("rotPasos").value.split("\n").map(x => x.trim()).filter(Boolean).map(l => {
+    const [text, m] = l.split("|"); return { id: uid(), text: text.trim(), mins: Number((m || "").trim()) || 0 };
+  }).filter(s => s.text);
+  return { zonas, pasos, inicio: document.getElementById("rotInicio").value, hora: document.getElementById("rotHora").value || "" };
+}
+function rotPreview() {
+  const { zonas, inicio } = rotLeer();
+  const box = document.getElementById("rotPreview");
+  if (!zonas.length || !inicio) { box.innerHTML = `<p class="help">Escribe tus zonas y elige la fecha de la primera.</p>`; return; }
+  box.innerHTML = `<p class="help">Cada zona vuelve cada <strong>${zonas.length * 7} días (${zonas.length} semana${zonas.length > 1 ? "s" : ""})</strong>. Día de limpieza: <strong>${DAYS_ES[parseISO(inicio).getDay()]}</strong>.</p>` +
+    zonas.map((z, i) => `<div class="task-item"><span><strong>Zona ${i + 1}: ${esc(z)}</strong></span><span class="chip prog">${esc(fmtFecha(addDaysISO(inicio, 7 * i)))}</span></div>`).join("") +
+    `<p class="help">…y después de la última zona vuelve a empezar con «${esc(zonas[0])}» el ${esc(fmtFecha(addDaysISO(inicio, 7 * zonas.length)))}.</p>`;
+}
+function abrirRotacionZonas() {
+  let d = todayISO();
+  for (let i = 0; i < 7 && parseISO(d).getDay() !== 6; i++) d = addDaysISO(d, 1);   // por defecto: el próximo sábado
+  openModal("🔁 Rotación de zonas", `
+<p class="help">Una zona por semana, un solo día de esa semana. Al terminar la última zona, vuelve a empezar. Se crea <strong>una rutina por zona</strong> y luego puedes editar los pasos de cada una.</p>
+<div class="form-group"><label>Tus zonas, en orden (una por línea)</label><textarea id="rotZonas" rows="5" oninput="rotPreview()" placeholder="Cocina&#10;Alacena&#10;Baños&#10;…">Cocina
+Alacena</textarea></div>
+<div class="form-group"><label>Fecha de la primera zona (ese día de la semana será tu día de limpieza)</label><input type="date" id="rotInicio" value="${d}" oninput="rotPreview()"></div>
+<div class="form-group"><label>Hora fija</label><input type="time" id="rotHora" value="09:00"></div>
+<div class="form-group"><label>Pasos de cada zona (uno por línea; opcional «paso | minutos»)</label><textarea id="rotPasos" rows="4">Sacar lo que sobra de la zona | 10\nLimpiar a fondo | 30\nOrdenar y cerrar | 10</textarea></div>
+<div id="rotPreview"></div>`, () => {
+    const { zonas, pasos, inicio, hora } = rotLeer();
+    if (!zonas.length) { alert("Escribe al menos una zona."); return false; }
+    if (!inicio) { alert("Elige la fecha de la primera zona."); return false; }
+    let creadas = 0, existentes = 0;
+    zonas.forEach((z, i) => {
+      const title = `Zona ${i + 1}: ${z}`;
+      if (state.flylady.some(r => r.title === title)) { existentes++; return; }
+      state.flylady.push(normalizeRoutine({ id: uid(), title, cat: "hog", freq: "every_x", interval: zonas.length * 7,
+        anchorDate: addDaysISO(inicio, 7 * i), time: hora, steps: pasos.map(p => ({ ...p, id: uid() })) }));
+      creadas++;
+    });
+    saveAll(); renderAll();
+    toast(`🔁 Creé ${creadas} rutina(s) de zona.` + (existentes ? ` (${existentes} ya existían.)` : "") + " Mira «próxima» en cada una.", 9000);
+  }, { wide: true, saveLabel: "Crear las rutinas" });
+  rotPreview();
 }
 function renderFlyLadyManager() {
   const box = document.getElementById("flyladyManageList");
@@ -1907,7 +1961,7 @@ function renderConfig() {
   const notifState = !("Notification" in window) ? "no disponible en este navegador" : Notification.permission === "granted" ? "activados ✅" : Notification.permission === "denied" ? "bloqueados (cámbialo en los permisos del sitio)" : "sin activar";
   const backups = getBackups();
   box.innerHTML = `
-<div class="card"><h2>☁️ Cuenta y sincronización</h2>
+<div class="card"><h2>☁️ Cuenta y sincronización <span class="chip prog" title="Número de versión de la agenda">Versión ${APP_VERSION}</span></h2>
 <p class="help">${cloudUser
     ? `Sesión iniciada como <strong>${esc(cloudUser.email || cloudUser.name || "")}</strong>. Lo que cambies en el celular o en la computadora se guarda en tu cuenta y se sincroniza solo. Funciona sin internet: se sube al reconectar.`
     : `Inicia sesión con Google para sincronizar celular y computadora de forma privada. Sin sesión, la agenda se guarda solo en este dispositivo.`}</p>
